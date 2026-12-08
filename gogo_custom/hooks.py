@@ -8,7 +8,7 @@ app_license = "mit"
 # Apps
 # ------------------
 
-# required_apps = []
+required_apps = ["erpnext"]
 
 # Each item in the list will be shown as an app in the apps page
 # add_to_apps_screen = [
@@ -278,4 +278,11 @@ app_license = "mit"
 # ------------
 # List of apps whose translatable strings should be excluded from this app's translations.
 # ignore_translatable_strings_from = []
+
+# POS: qty stok ditampilkan dengan format sistem dan desimal tidak dipotong
+override_whitelisted_methods = {
+	"erpnext.selling.page.point_of_sale.point_of_sale.get_items": "gogo_custom.overrides.point_of_sale.get_items"
+}
+
+page_js = {"point-of-sale": "public/js/point_of_sale.js"}
 
