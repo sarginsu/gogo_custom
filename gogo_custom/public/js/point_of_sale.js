@@ -10,6 +10,14 @@ frappe.require("point-of-sale.bundle.js", () => {
 		return format_number(rounded, null, decimals);
 	}
 
+	const original_render_cart_item = erpnext.PointOfSale.ItemCart.prototype.render_cart_item;
+	erpnext.PointOfSale.ItemCart.prototype.render_cart_item = function (item_data, $item_to_update) {
+		original_render_cart_item.call(this, item_data, $item_to_update);
+		this.get_cart_item(item_data)
+			.find(".item-qty span")
+			.text(format_qty(flt(item_data.qty)) + " " + (item_data.uom || ""));
+	};
+
 	const original_get_item_html = erpnext.PointOfSale.PastOrderSummary.prototype.get_item_html;
 	erpnext.PointOfSale.PastOrderSummary.prototype.get_item_html = function (doc, item_data) {
 		return original_get_item_html.call(this, doc, { ...item_data, qty: format_qty(flt(item_data.qty)) });
