@@ -128,11 +128,15 @@ when_pos_ready(() => {
 	};
 
 	// Tombol Checkout di Recent Orders untuk draft: buka draft lalu langsung ke halaman pembayaran.
+	// Tombol Email Receipt dihilangkan dari ringkasan transaksi (setelah bayar dan dari Recent Orders).
 	const original_get_condition_btn_map =
 		erpnext.PointOfSale.PastOrderSummary.prototype.get_condition_btn_map;
 	erpnext.PointOfSale.PastOrderSummary.prototype.get_condition_btn_map = function (after_submission) {
 		return [
-			...original_get_condition_btn_map.call(this, after_submission),
+			...original_get_condition_btn_map.call(this, after_submission).map((m) => ({
+				...m,
+				visible_btns: m.visible_btns.filter((b) => b !== "Email Receipt"),
+			})),
 			{ condition: !after_submission && this.doc.docstatus === 0, visible_btns: ["Checkout"] },
 		];
 	};
