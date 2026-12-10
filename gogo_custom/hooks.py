@@ -281,8 +281,12 @@ required_apps = ["erpnext"]
 
 # POS: qty stok ditampilkan dengan format sistem dan desimal tidak dipotong
 override_whitelisted_methods = {
-	"erpnext.selling.page.point_of_sale.point_of_sale.get_items": "gogo_custom.overrides.point_of_sale.get_items"
+	"erpnext.selling.page.point_of_sale.point_of_sale.get_items": "gogo_custom.overrides.point_of_sale.get_items",
+	"frappe.desk.query_report.run": "gogo_custom.overrides.query_report.run",
 }
 
 page_js = {"point-of-sale": "public/js/point_of_sale.js"}
+
+# Stock Balance: sembunyikan kolom dan filter yang tidak dipakai (lihat overrides/query_report.py)
+app_include_js = ["/assets/gogo_custom/js/stock_balance_report.js"]
 
