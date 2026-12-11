@@ -6,8 +6,7 @@ from frappe.desk.query_report import run as original_run
 # (mis. voucher_type untuk link Voucher #).
 REPORT_COLUMNS = {
 	"Stock Balance": [
-		{"fieldname": "item_code", "width": 200},
-		{"fieldname": "item_name", "width": 320},
+		{"fieldname": "item_code", "width": 420},
 		{"fieldname": "bal_qty", "width": 140},
 		{"fieldname": "bal_val", "width": 160},
 		{"fieldname": "warehouse", "width": 220},
@@ -15,8 +14,7 @@ REPORT_COLUMNS = {
 	],
 	"Stock Ledger": [
 		{"fieldname": "date", "width": 150},
-		{"fieldname": "item_code", "width": 200},
-		{"fieldname": "item_name", "width": 280},
+		{"fieldname": "item_code", "width": 420},
 		{"fieldname": "in_qty", "width": 110},
 		{"fieldname": "out_qty", "width": 110},
 		{"fieldname": "qty_after_transaction", "width": 130},
