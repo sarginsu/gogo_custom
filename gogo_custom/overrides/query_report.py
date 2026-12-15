@@ -23,6 +23,17 @@ REPORT_COLUMNS = {
 		{"fieldname": "warehouse", "width": 220},
 		{"fieldname": "stock_uom", "label": "UOM", "width": 100},
 	],
+	"General Ledger": [
+		{"fieldname": "posting_date", "width": 120},
+		{"fieldname": "account", "width": 300},
+		{"fieldname": "debit", "width": 150},
+		{"fieldname": "credit", "width": 150},
+		{"fieldname": "balance", "width": 160},
+		{"fieldname": "voucher_type", "width": 160},
+		{"fieldname": "voucher_no", "width": 190},
+		# {"fieldname": "against_voucher", "width": 190},
+		# {"fieldname": "party", "width": 180},
+	],
 }
 
 
