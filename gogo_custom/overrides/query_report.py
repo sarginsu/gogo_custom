@@ -2,6 +2,7 @@ import frappe
 from frappe.desk.query_report import run as original_run
 
 # Urutan, label, dan lebar kolom yang tampil per report. Kolom yang tidak ada di sini disembunyikan.
+# {"fieldname": "*"} menempatkan kolom dinamis (mis. akun income dan pajak) di posisi itu.
 # Data baris tidak dibuang: kolom lain bisa membutuhkannya walaupun tidak ditampilkan
 # (mis. voucher_type untuk link Voucher #).
 REPORT_COLUMNS = {
@@ -34,6 +35,68 @@ REPORT_COLUMNS = {
 		# {"fieldname": "against_voucher", "width": 190},
 		# {"fieldname": "party", "width": 180},
 	],
+	"Sales Register": [
+		# {"fieldname": "voucher_type", "width": 120},
+		{"fieldname": "posting_date", "width": 120},
+		{"fieldname": "voucher_no", "width": 130},
+		# {"fieldname": "customer_name", "width": 160},
+		# {"fieldname": "customer_group", "width": 140},
+		# {"fieldname": "territory", "width": 100},
+		# {"fieldname": "tax_id", "width": 120},
+		# {"fieldname": "receivable_account", "width": 160},
+		# {"fieldname": "project", "width": 100},
+		# {"fieldname": "sales_order", "width": 130},
+		# {"fieldname": "delivery_note", "width": 130},
+		# {"fieldname": "cost_center", "width": 120},
+		# {"fieldname": "warehouse", "width": 160},
+		# {"fieldname": "currency", "width": 80},
+		{"fieldname": "*"},
+		{"fieldname": "net_total", "width": 140},
+		{"fieldname": "tax_total", "width": 130},
+		{"fieldname": "grand_total", "width": 140},
+		# {"fieldname": "rounded_total", "width": 140},
+		{"fieldname": "outstanding_amount", "width": 150},
+		{"fieldname": "debit", "width": 130},
+		{"fieldname": "credit", "width": 130},
+		{"fieldname": "balance", "width": 130},
+		# {"fieldname": "remarks", "width": 150},
+		{"fieldname": "customer", "width": 160},
+		{"fieldname": "mode_of_payment", "width": 140},
+		{"fieldname": "owner", "width": 140},
+	],
+}
+
+# Semua kolom statis per report, termasuk yang disembunyikan di REPORT_COLUMNS.
+# Kolom yang tidak ada di sini dianggap dinamis dan dimunculkan di posisi "*".
+STATIC_FIELDS = {
+	"Sales Register": {
+		"voucher_type",
+		"voucher_no",
+		"posting_date",
+		"customer",
+		"customer_name",
+		"customer_group",
+		"territory",
+		"tax_id",
+		"receivable_account",
+		"mode_of_payment",
+		"project",
+		"owner",
+		"sales_order",
+		"delivery_note",
+		"cost_center",
+		"warehouse",
+		"currency",
+		"debit",
+		"credit",
+		"balance",
+		"net_total",
+		"tax_total",
+		"grand_total",
+		"rounded_total",
+		"outstanding_amount",
+		"remarks",
+	},
 }
 
 
@@ -43,16 +106,21 @@ def run(report_name, *args, **kwargs):
 	result = original_run(report_name, *args, **kwargs)
 
 	if report_name in REPORT_COLUMNS and isinstance(result, dict):
-		shape_columns(result, REPORT_COLUMNS[report_name])
+		shape_columns(result, REPORT_COLUMNS[report_name], STATIC_FIELDS.get(report_name, set()))
 
 	return result
 
 
-def shape_columns(result, layout):
-	by_fieldname = {col.get("fieldname"): col for col in result.get("columns") or [] if isinstance(col, dict)}
+def shape_columns(result, layout, static_fields):
+	original = [col for col in result.get("columns") or [] if isinstance(col, dict)]
+	by_fieldname = {col.get("fieldname"): col for col in original}
 
 	columns = []
 	for spec in layout:
+		if spec["fieldname"] == "*":
+			columns += [col for col in original if col.get("fieldname") not in static_fields]
+			continue
+
 		col = by_fieldname.get(spec["fieldname"])
 		if not col:
 			continue
