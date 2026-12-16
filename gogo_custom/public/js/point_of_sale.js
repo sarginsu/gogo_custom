@@ -150,10 +150,15 @@ when_pos_ready(() => {
 			.find(".checkout-btn")
 			.css({
 				flex: "0 0 calc(100% - 2 * var(--margin-xs))",
-				margin: "var(--margin-xs) var(--margin-xs) 0",
+				height: "48px",
+				margin: "20px var(--margin-xs) 0",
+				display: "flex",
+				"align-items": "center",
+				"justify-content": "center",
+				"font-size": "17px",
 				"background-color": "var(--btn-primary)",
 				color: "var(--neutral)",
-				"font-weight": 500,
+				"font-weight": 600,
 			})
 			.on("click", () => {
 				const { doctype, name } = this.doc;
