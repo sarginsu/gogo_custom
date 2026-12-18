@@ -1,0 +1,11 @@
+/* Tombol hijau (Input Biaya di list Journal Entry). Tema tombol Frappe hanya gray dan red. */
+.gogo-btn-hijau {
+	background-color: var(--green-500) !important;
+	border-color: var(--green-500) !important;
+	color: #fff !important;
+}
+
+.gogo-btn-hijau:hover {
+	background-color: var(--green-700) !important;
+	border-color: var(--green-700) !important;
+}

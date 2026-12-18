@@ -287,6 +287,12 @@ override_whitelisted_methods = {
 
 page_js = {"point-of-sale": "public/js/point_of_sale.js"}
 
+# Journal Entry: tombol Input Biaya di list (lihat api/journal_entry.py)
+doctype_list_js = {"Journal Entry": "public/js/journal_entry_list.js"}
+
 # Stock Balance: sembunyikan kolom dan filter yang tidak dipakai (lihat overrides/query_report.py)
 app_include_js = ["/assets/gogo_custom/js/stock_balance_report.js"]
+
+# Gaya tambahan desk, misalnya tombol hijau Input Biaya di list Journal Entry
+app_include_css = "/assets/gogo_custom/css/gogo_custom.css"
 
