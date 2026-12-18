@@ -127,6 +127,207 @@ when_pos_ready(() => {
 			</div>`;
 	};
 
+	// Pencarian dan grid item tanpa frappe.dom.freeze() agar layar tidak terkunci selama server menjawab
+	// (terasa freeze di tablet). Request lama yang sudah kalah oleh request baru diabaikan supaya
+	// hasil pencarian lama tidak menimpa hasil terbaru.
+	erpnext.PointOfSale.ItemSelector.prototype.get_items = function ({
+		start = 0,
+		page_length = 40,
+		search_term = "",
+	} = {}) {
+		const doc = this.events.get_frm().doc;
+		const price_list = (doc && doc.selling_price_list) || this.price_list;
+		const { item_group, pos_profile } = this;
+
+		const request_id = (this.items_request_id || 0) + 1;
+		this.items_request_id = request_id;
+		const deferred = $.Deferred();
+
+		frappe
+			.call({
+				method: "erpnext.selling.page.point_of_sale.point_of_sale.get_items",
+				args: { start, page_length, price_list, item_group, search_term, pos_profile },
+			})
+			.then(
+				(r) => request_id === this.items_request_id && deferred.resolve(r),
+				(err) => request_id === this.items_request_id && deferred.reject(err)
+			);
+
+		return deferred.promise();
+	};
+
+	// Tap item / ubah qty di keranjang tanpa frappe.dom.freeze(). Overlay yang menunggu beberapa request stok dan
+	// harga (serta kedip saat cek stok) yang membuat tablet terasa freeze. Update dijalankan berurutan lewat antrean,
+	// sehingga tap cepat pada item yang sama tetap menambah qty dengan benar dan tidak membuat baris ganda.
+	// Baris yang sedang diperbarui diberi class is-updating; jika server menolak stok, baris dikembalikan seperti semula.
+	$("<style>")
+		.text(
+			`.cart-items-section.is-updating { box-shadow: inset 0 3px 0 var(--primary); }
+			.cart-item-wrapper.is-updating { opacity: 0.6; }`
+		)
+		.appendTo("head");
+
+	const pos_controller = erpnext.PointOfSale.Controller.prototype;
+
+	pos_controller.on_cart_update = function (args) {
+		const row_name = this.get_item_from_frm(args.item || {}).name;
+		this.cart_pending_updates = (this.cart_pending_updates || 0) + 1;
+		this.set_cart_busy(row_name, true);
+
+		const update = (this.cart_update_queue || Promise.resolve()).then(() => this.process_cart_update(args));
+		this.cart_update_queue = update.catch(() => {});
+
+		return update.finally(() => {
+			this.cart_pending_updates -= 1;
+			this.set_cart_busy(row_name, false);
+		});
+	};
+
+	pos_controller.set_cart_busy = function (row_name, busy) {
+		this.cart.$cart_items_wrapper.toggleClass("is-updating", busy || this.cart_pending_updates > 0);
+		if (row_name) this.cart.get_cart_item({ name: row_name }).toggleClass("is-updating", busy);
+	};
+
+	pos_controller.process_cart_update = async function (args) {
+		if (this.frm.doc.set_warehouse !== this.settings.warehouse) {
+			this.frm.set_value("set_warehouse", this.settings.warehouse);
+		}
+		let item_row = undefined;
+		try {
+			let { field, value, item } = args;
+			item_row = this.get_item_from_frm(item);
+			const item_row_exists = !$.isEmptyObject(item_row);
+
+			const from_selector = field === "qty" && value === "+1";
+			if (from_selector) value = flt(item_row.qty) + flt(value);
+
+			if (item_row_exists) {
+				if (field === "qty") value = flt(value);
+
+				if (["qty", "conversion_factor"].includes(field) && value > 0 && !this.allow_negative_stock) {
+					const qty_needed =
+						field === "qty" ? value * item_row.conversion_factor : item_row.qty * value;
+					await this.check_stock_availability(item_row, qty_needed, item_row.warehouse);
+				}
+
+				if (this.is_current_item_being_edited(item_row) || from_selector) {
+					await frappe.model.set_value(item_row.doctype, item_row.name, field, value);
+					if (item.serial_no && from_selector) {
+						await frappe.model.set_value(
+							item_row.doctype,
+							item_row.name,
+							"serial_no",
+							item_row.serial_no + `\n${item.serial_no}`
+						);
+					}
+					this.update_cart_html(item_row);
+				}
+			} else {
+				if (!this.frm.doc.customer) {
+					this.raise_customer_selection_alert();
+					return item_row;
+				}
+
+				const { item_code, batch_no, serial_no, rate, uom, stock_uom, warehouse } = item;
+
+				if (!item_code) return item_row;
+
+				if (rate == undefined || rate == 0) {
+					frappe.show_alert({
+						message: __("Price is not set for the item."),
+						indicator: "orange",
+					});
+					frappe.utils.play_sound("error");
+					return item_row;
+				}
+				const new_item = { item_code, batch_no, rate, uom, [field]: value, stock_uom };
+
+				if (serial_no) {
+					await this.check_serial_no_availablilty(item_code, this.frm.doc.set_warehouse, serial_no);
+					new_item["serial_no"] = serial_no;
+				}
+
+				new_item["use_serial_batch_fields"] = 1;
+				new_item["warehouse"] = warehouse || this.settings.warehouse;
+				if (field === "serial_no") new_item["qty"] = value.split(`\n`).length || 0;
+
+				item_row = this.frm.add_child("items", new_item);
+
+				if (field === "qty" && value !== 0 && !this.allow_negative_stock) {
+					const qty_needed = value * item_row.conversion_factor;
+					try {
+						await this.check_stock_availability(item_row, qty_needed, item_row.warehouse);
+					} catch (error) {
+						// stok ditolak: baris baru dibuang agar tidak tertinggal di dokumen tanpa tampil di keranjang
+						frappe.model.clear_doc(item_row.doctype, item_row.name);
+						throw error;
+					}
+				}
+
+				await this.trigger_new_item_events(item_row);
+
+				this.update_cart_html(item_row);
+
+				if (
+					this.item_details.$component.is(":visible") ||
+					(item_row.has_batch_no && !batch_no) ||
+					this.check_serial_batch_selection_needed(item_row)
+				) {
+					this.edit_item_details_of(item_row);
+				}
+			}
+		} catch (error) {
+			console.log(error);
+		}
+		return item_row;
+	};
+
+	pos_controller.raise_customer_selection_alert = function () {
+		frappe.show_alert({
+			message: __("You must select a customer before adding an item."),
+			indicator: "orange",
+		});
+		frappe.utils.play_sound("error");
+	};
+
+	pos_controller.check_stock_availability = async function (item_row, qty_needed, warehouse) {
+		const resp = (await this.get_available_stock(item_row.item_code, warehouse)).message;
+		const available_qty = resp[0];
+		const is_stock_item = resp[1];
+		const is_negative_stock_allowed = resp[2];
+
+		const bold_uom = item_row.stock_uom.bold();
+		const bold_item_code = item_row.item_code.bold();
+		const bold_warehouse = warehouse.bold();
+		const bold_available_qty = available_qty.toString().bold();
+
+		if (is_negative_stock_allowed) return;
+
+		if (!(available_qty > 0)) {
+			if (is_stock_item) {
+				frappe.model.clear_doc(item_row.doctype, item_row.name);
+				frappe.throw({
+					title: __("Not Available"),
+					message: __("Item Code: {0} is not available under warehouse {1}.", [
+						bold_item_code,
+						bold_warehouse,
+					]),
+				});
+			} else {
+				return;
+			}
+		} else if (is_stock_item && available_qty < qty_needed) {
+			frappe.throw({
+				message: __(
+					"Stock quantity not enough for Item Code: {0} under warehouse {1}. Available quantity {2} {3}.",
+					[bold_item_code, bold_warehouse, bold_available_qty, bold_uom]
+				),
+				indicator: "orange",
+			});
+			frappe.utils.play_sound("error");
+		}
+	};
+
 	// Tombol Checkout di Recent Orders untuk draft: buka draft lalu langsung ke halaman pembayaran.
 	// Tombol Email Receipt dihilangkan dari ringkasan transaksi (setelah bayar dan dari Recent Orders).
 	const original_get_condition_btn_map =
