@@ -164,6 +164,7 @@ function show_expense_dialog() {
 	});
 
 	dialog.show();
+	dialog.$wrapper.find(".modal-dialog").css("max-width", "880px");
 	update_payer(dialog);
 
 	// Baris ditambah atau dihapus memicu change pada grid, sedangkan edit jumlah memicu change pada field.
