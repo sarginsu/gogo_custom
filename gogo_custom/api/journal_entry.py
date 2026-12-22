@@ -201,14 +201,9 @@ def validate_expense_account(account, company):
 	if not account:
 		frappe.throw(_("Akun biaya wajib diisi."))
 
-	account_type, is_group, account_company, account_number = frappe.db.get_value(
-		"Account", account, ["account_type", "is_group", "company", "account_number"]
-	) or (None, None, None, None)
+	account_type, is_group, account_company = frappe.db.get_value(
+		"Account", account, ["account_type", "is_group", "company"]
+	) or (None, None, None)
 
-	if (
-		account_type != "Expense Account"
-		or is_group
-		or account_company != company
-		or not (account_number or "").startswith("6")
-	):
-		frappe.throw(_("Akun {0} bukan akun biaya (Expense Account, nomor diawali 6) yang valid.").format(account))
+	if account_type != "Expense Account" or is_group or account_company != company:
+		frappe.throw(_("Akun {0} bukan akun biaya (Expense Account) yang valid.").format(account))

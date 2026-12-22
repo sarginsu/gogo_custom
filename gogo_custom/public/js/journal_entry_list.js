@@ -32,6 +32,7 @@ function sum_expenses(rows) {
 function show_expense_dialog() {
 	const dialog = new frappe.ui.Dialog({
 		title: __("Input Biaya"),
+		size: "large",
 		fields: [
 			{
 				fieldname: "posting_date",
@@ -90,7 +91,6 @@ function show_expense_dialog() {
 						get_query: () =>
 							account_filter(dialog, {
 								account_type: "Expense Account",
-								account_number: ["like", "6%"],
 							}),
 					},
 					{
